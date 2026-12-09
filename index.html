@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>采购业务流程向导 v1.0</title>
+  <link rel="stylesheet" href="./style.css" />
+  <!-- 引入本地离线依赖库 -->
+  <script src="./libs/pizzip.js"></script>
+  <script src="./libs/docxtemplater.js"></script>
+  <script src="./libs/FileSaver.min.js"></script>
+</head>
+<body>
+  <!-- 顶部导航栏 -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-badge">内网离线版</span>
+        <h1>采购业务流程向导</h1>
+      </div>
+      <div class="project-quick-bar">
+        <label for="projectSwitcher">当前项目：</label>
+        <select id="projectSwitcher" onchange="switchProject(this.value)"></select>
+        <button type="button" class="btn btn-outline btn-sm" onclick="createNewProjectPrompt()">+ 新建项目</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 5步线性进度条 -->
+  <nav class="stepper-wrap">
+    <div class="stepper" id="stepper">
+      <div class="step-item" data-step="1" onclick="goToStep(1)">
+        <div class="step-num">1</div>
+        <div class="step-label">需求提报与立项<small>文件 01 ~ 04</small></div>
+      </div>
+      <div class="step-line"></div>
+      <div class="step-item" data-step="2" onclick="goToStep(2)">
+        <div class="step-num">2</div>
+        <div class="step-label">最高限价与文件审批<small>文件 05 ~ 07</small></div>
+      </div>
+      <div class="step-line"></div>
+      <div class="step-item" data-step="3" onclick="goToStep(3)">
+        <div class="step-num">3</div>
+        <div class="step-label">公告发布与开标评审<small>文件 08 ~ 13</small></div>
+      </div>
+      <div class="step-line"></div>
+      <div class="step-item" data-step="4" onclick="goToStep(4)">
+        <div class="step-num">4</div>
+        <div class="step-label">定标审批与中标通知<small>文件 14 ~ 16</small></div>
+      </div>
+      <div class="step-line"></div>
+      <div class="step-item" data-step="5" onclick="goToStep(5)">
+        <div class="step-num">5</div>
+        <div class="step-label">合同签订与履约验收<small>文件 17 ~ 19</small></div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- 主内容区 -->
+  <main class="container">
+    <!-- 全局制度防呆预警横幅区 -->
+    <div id="globalAlerts" class="alerts-box"></div>
+
+    <!-- ==================== 步骤 1：需求提报与立项 ==================== -->
+    <section class="step-panel" id="step-1">
+      <div class="card">
+        <div class="card-header">
+          <h2>第一步：需求提报与立项建档</h2>
+          <span class="badge">基础公共参数</span>
+        </div>
+        <div class="form-grid">
+          <div class="form-group span-2">
+            <label>项目名称 <span class="req">*</span></label>
+            <input type="text" data-field="projectName" placeholder="例如：2026年办公终端更新采购项目" />
+          </div>
+
+          <div class="form-group">
+            <label>发起 / 实施 / 采购部门 <span class="req">*</span></label>
+            <select data-field="department" id="departmentSelect"></select>
+          </div>
+
+          <div class="form-group">
+            <label>所属分类 <span class="req">*</span></label>
+            <select data-field="category">
+              <option value="货物类">货物类</option>
+              <option value="服务类">服务类</option>
+              <option value="工程类">工程类</option>
+              <option value="信息项目">信息项目</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>估算 / 计划金额（万元） <span class="req">*</span></label>
+            <input type="number" step="0.01" min="0" data-field="budgetAmountWan" placeholder="例如：25.50" />
+            <div class="derived-hint" id="hintBudget">换算：0 元 | 大写：零元整</div>
+          </div>
+
+          <div class="form-group">
+            <label>采购方式（七选一） <span class="req">*</span></label>
+            <select data-field="purchaseMethod">
+              <option value="公开招标">公开招标</option>
+              <option value="邀请招标">邀请招标</option>
+              <option value="竞争谈判">竞争谈判</option>
+              <option value="询价">询价</option>
+              <option value="询比">询比</option>
+              <option value="单一来源采购">单一来源采购</option>
+              <option value="直接采购">直接采购</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>经办人 / 联系人</label>
+            <input type="text" data-field="handler" placeholder="表头联系人姓名（签字栏自动留空）" />
+          </div>
+
+          <div class="form-group">
+            <label>联系电话</label>
+            <input type="text" data-field="phone" placeholder="办公电话或手机号" />
+          </div>
+
+          <div class="form-group">
+            <label>实施期限 / 采购年限</label>
+            <input type="text" data-field="duration" placeholder="如：1年 / 12个月 / 30日历天" />
+          </div>
+
+          <!-- 10万及以上动态显示 -->
+          <div class="form-group cond-10w">
+            <label>预计启动时间（≥10万，拟发公告时间）</label>
+            <input type="date" data-field="plannedStartDate" />
+          </div>
+
+          <div class="form-group span-2">
+            <label>采购组织模式（五个二选一，自动组合填入模板）</label>
+            <div class="org-mode-grid">
+              <select data-field="orgPublic">
+                <option value="公开采购">公开采购</option>
+                <option value="非公开采购">非公开采购</option>
+              </select>
+              <select data-field="orgCentral">
+                <option value="集中采购">集中采购</option>
+                <option value="分散采购">分散采购</option>
+              </select>
+              <select data-field="orgFramework">
+                <option value="框架协议采购">框架协议采购</option>
+                <option value="一般采购">一般采购</option>
+              </select>
+              <select data-field="orgStrategy">
+                <option value="战略采购">战略采购</option>
+                <option value="非战略采购">非战略采购</option>
+              </select>
+              <select data-field="orgOnline">
+                <option value="线上采购">线上采购</option>
+                <option value="线下采购">线下采购</option>
+              </select>
+            </div>
+            <div class="derived-hint" id="hintOrgMode">组合结果：公开采购、分散采购、一般采购、非战略采购、线上采购</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>本阶段可下载 / 生成文档</h3>
+          <span class="sub-tip">签字、日期及大段正文均留空，下载后自行完善</span>
+        </div>
+        <div class="doc-list" id="docs-step-1"></div>
+      </div>
+
+      <div class="step-actions">
+        <span></span>
+        <button type="button" class="btn btn-primary" onclick="goToStep(2)">下一步：最高限价与文件审批 →</button>
+      </div>
+    </section>
+
+    <!-- ==================== 步骤 2：最高限价与文件审批 ==================== -->
+    <section class="step-panel" id="step-2" style="display:none;">
+      <div class="card">
+        <div class="card-header">
+          <h2>第二步：最高限价与采购文件审批</h2>
+          <span class="badge">限价与招标方式</span>
+        </div>
+        <div id="step2RoutingTip" class="inline-tip"></div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>最高限价（万元）</label>
+            <input type="number" step="0.01" min="0" data-field="maxPriceWan" placeholder="例如：24.80" />
+            <div class="derived-hint" id="hintMaxPrice">换算：0 元 | 大写：零元整</div>
+          </div>
+
+          <div class="form-group">
+            <label>会议编号 / 批复文件（复用于合同审批表）</label>
+            <input type="text" data-field="meetingCode" placeholder="如：2026年第5次办公会纪要" />
+          </div>
+
+          <div class="form-group">
+            <label>评标 / 评审办法</label>
+            <select data-field="evalMethod">
+              <option value="综合评估法">综合评估法</option>
+              <option value="经评审的最低投标价法">经评审的最低投标价法</option>
+              <option value="其他">其他</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>采购代理机构（自行采购填“/”）</label>
+            <input type="text" data-field="agency" placeholder="例如：XX招标代理有限公司 或 /" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>本阶段可下载 / 生成文档</h3>
+          <span class="sub-tip">已根据采购方式（招标/非招标）自动筛选对应审批表与范本</span>
+        </div>
+        <div class="doc-list" id="docs-step-2"></div>
+      </div>
+
+      <div class="step-actions">
+        <button type="button" class="btn btn-outline" onclick="goToStep(1)">← 上一步</button>
+        <button type="button" class="btn btn-primary" onclick="goToStep(3)">下一步：公告发布与开标评审 →</button>
+      </div>
+    </section>
+
+    <!-- ==================== 步骤 3：公告发布与开标评审 ==================== -->
+    <section class="step-panel" id="step-3" style="display:none;">
+      <div class="card">
+        <div class="card-header">
+          <h2>第三步：公告发布与开标评审过程</h2>
+          <span class="badge">过程监督与审查</span>
+        </div>
+        <div class="inline-tip">
+          <strong>制度防呆提示：</strong>① 公告发布后本单位项目须在 <b>24小时内</b> 抽取专家（特殊情况不超48小时），《9. 专家抽取结果》向规范办获取；② 开标当日须查询“信用中国”和“中国裁判文书网”并截图留存；③ 开标时间地点、递交家数及专家姓名已精简留空，下载后手填即可。
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>评标（评审）日期</label>
+            <input type="date" data-field="evalDate" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>本阶段可下载 / 生成文档</h3>
+          <span class="sub-tip">含过程监督表、报告审查清单、专家评价表及截图归档容器</span>
+        </div>
+        <div class="doc-list" id="docs-step-3"></div>
+      </div>
+
+      <div class="step-actions">
+        <button type="button" class="btn btn-outline" onclick="goToStep(2)">← 上一步</button>
+        <button type="button" class="btn btn-primary" onclick="goToStep(4)">下一步：定标审批与中标通知 →</button>
+      </div>
+    </section>
+
+    <!-- ==================== 步骤 4：定标审批与中标通知 ==================== -->
+    <section class="step-panel" id="step-4" style="display:none;">
+      <div class="card">
+        <div class="card-header">
+          <h2>第四步：定标审批与中标（成交）通知</h2>
+          <span class="badge">定标与结果公示</span>
+        </div>
+        <div class="inline-tip">
+          <strong>制度防呆提示：</strong>成交供应商确定后发布成交结果公告，公示期 <b>不少于 1 个工作日</b>；≥500万元或复杂重大类项目须先经采购工作领导小组集体审定（会签单）。
+        </div>
+        <div class="form-grid">
+          <div class="form-group span-2">
+            <label>中标（成交）供应商名称</label>
+            <input type="text" data-field="winnerName" placeholder="填写营业执照全称，自动带入通知书、合同及验收表" />
+          </div>
+
+          <div class="form-group">
+            <label>中标 / 成交金额（万元）</label>
+            <input type="number" step="0.01" min="0" data-field="winAmountWan" placeholder="例如：23.60" />
+            <div class="derived-hint" id="hintWinAmount">换算：0 元 | 大写：零元整</div>
+          </div>
+
+          <div class="form-group span-2">
+            <label class="checkbox-label">
+              <input type="checkbox" id="isMajorComplexCheck" onchange="toggleMajorComplex(this.checked)" />
+              属于“复杂重大类项目”（即使金额未满500万，也显示《14.1 采购工作领导小组审定事项会签单》）
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>本阶段可下载 / 生成文档</h3>
+          <span class="sub-tip">自动区分“万元”确认单与“元”中标通知书/会签单</span>
+        </div>
+        <div class="doc-list" id="docs-step-4"></div>
+      </div>
+
+      <div class="step-actions">
+        <button type="button" class="btn btn-outline" onclick="goToStep(3)">← 上一步</button>
+        <button type="button" class="btn btn-primary" onclick="goToStep(5)">下一步：合同签订与履约验收 →</button>
+      </div>
+    </section>
+
+    <!-- ==================== 步骤 5：合同签订与履约验收 ==================== -->
+    <section class="step-panel" id="step-5" style="display:none;">
+      <div class="card">
+        <div class="card-header">
+          <h2>第五步：合同签订与履约验收归档</h2>
+          <span class="badge">参数已自动带入</span>
+        </div>
+        <div id="step5AcceptTip" class="inline-tip"></div>
+        <div id="step5Summary" class="derived-hint" style="padding: 10px 14px; font-size: 13px; line-height: 1.8;"></div>
+        <div style="margin-top: 12px;">
+          <button type="button" class="btn btn-outline btn-sm" onclick="openSettingsModal('allparams')">
+            如需微调前面任意参数，点击此处集中修改
+          </button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>本阶段可下载 / 生成文档</h3>
+          <span class="sub-tip">提醒：通知书发出 30 日内签合同；验收后 3 个月内完成档案组卷移交</span>
+        </div>
+        <div class="doc-list" id="docs-step-5"></div>
+      </div>
+
+      <div class="step-actions">
+        <button type="button" class="btn btn-outline" onclick="goToStep(4)">← 上一步</button>
+        <button type="button" class="btn btn-success" onclick="openSettingsModal('projects')">完成并管理全部项目</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== 底部固定状态与设置栏 ==================== -->
+  <footer class="bottom-bar">
+    <div class="bottom-bar-inner">
+      <div class="status-info">
+        <span class="dot-online"></span>
+        <span>本地存储已就绪（共 <strong id="totalProjectCount">1</strong> 个项目）</span>
+        <span class="divider">|</span>
+        <span id="saveTimestamp">自动保存于刚刚</span>
+      </div>
+      <div class="bottom-actions">
+        <button type="button" class="btn btn-dark btn-sm" onclick="openSettingsModal('projects')">
+          ⚙️ 项目管理与全量参数设置
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================== 设置与多项目管理弹窗 ==================== -->
+  <div class="modal-backdrop" id="settingsModal" style="display:none;" onclick="closeModalOnBackdrop(event)">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>⚙️ 项目管理、进度跳转与全量参数设置</h3>
+        <button type="button" class="modal-close" onclick="closeSettingsModal()">×</button>
+      </div>
+
+      <div class="modal-tabs">
+        <button type="button" class="tab-btn active" data-tab="projects" onclick="switchModalTab('projects')">1. 多项目切换与存档</button>
+        <button type="button" class="tab-btn" data-tab="jump" onclick="switchModalTab('jump')">2. 关键节点进度跳转</button>
+        <button type="button" class="tab-btn" data-tab="allparams" onclick="switchModalTab('allparams')">3. 全量参数集中修改（28项）</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Tab 1: 多项目管理 -->
+        <div class="tab-pane" id="tab-projects">
+          <div class="toolbar-row">
+            <button type="button" class="btn btn-primary btn-sm" onclick="createNewProjectPrompt()">+ 新建空白采购项目</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="exportCurrentProjectJSON()">⬇ 导出当前项目存档 (.json)</button>
+            <label class="btn btn-outline btn-sm" style="margin:0; cursor:pointer;">
+              ⬆ 导入存档 (.json)
+              <input type="file" id="importJsonInput" accept=".json" style="display:none;" onchange="importProjectJSON(event)" />
+            </label>
+          </div>
+          <p class="muted-text">说明：所有项目独立保存在本机浏览器中，互不干扰。清缓存前或跨电脑交接时建议导出 JSON 存档。</p>
+          <div id="projectListContainer" class="project-cards"></div>
+        </div>
+
+        <!-- Tab 2: 关键节点跳转 -->
+        <div class="tab-pane" id="tab-jump" style="display:none;">
+          <p class="muted-text">若本项目线下已推进至中途，可直接点击下方任意关键节点，系统将更新项目默认所在阶段并立即跳转：</p>
+          <div class="milestone-grid" id="milestoneGrid"></div>
+        </div>
+
+        <!-- Tab 3: 全量参数修改 -->
+        <div class="tab-pane" id="tab-allparams" style="display:none;">
+          <div class="toolbar-row">
+            <span class="muted-text">在此修改任意参数会实时同步至主界面与所有 Word 模板；灰色框为系统自动换算的“元”、“人民币大写”及组织模式组合值。</span>
+          </div>
+          <div id="allParamsContainer"></div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" onclick="closeSettingsModal()">完成并返回向导</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
